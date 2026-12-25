@@ -1,15 +1,29 @@
 --[[
-Resize the window like mpv.net does, and remember the window position when mpv restarts. Windows only, needs an mpv build with LuaJIT.
+Resize the window with the keyboard without losing parts of it outside the screen, and remember the window position when mpv restarts.
+Windows only, needs an mpv build with LuaJIT.
 
-Usage in input.conf:
+Usage in input.conf (a factor above 1 enlarges the window, a factor below 1 shrinks it):
 Ctrl+=  script-message-to smart_window_management scale-window 1.04
 Ctrl+-  script-message-to smart_window_management scale-window 0.96
 
-When the window is much closer to one side of the screen, that side of the window stays in place. Otherwise the center stays in place.
-After that, the window is moved so that no part of it is outside the screen.
+How resizing works:
+- It works with and without a loaded video. It does nothing while the window is fullscreen, maximized or minimized.
+- The window keeps the aspect ratio of the video. Without a video, it keeps its current aspect ratio.
+- When the window is much closer to one side of the screen, that side of the window stays in place. Otherwise the center stays in place. Left/right and top/bottom are decided separately.
+  Example: a window in the bottom right corner grows to the left and to the top.
+- After that, the window is moved so that no part of it is outside the screen or behind the taskbar.
+  Example: when half of the window is outside the right side of the screen, the right side of the window moves to the right side of the screen.
+- The window never gets larger than the screen without the taskbar. The video area never gets smaller than about 10% of that height.
 
-The resize logic is ported from SetSize, GetHorizontalLocation and GetVerticalLocation in
-https://github.com/mpvnet-player/mpv.net/blob/main/src/MpvNet.Windows/WinForms/MainForm.cs
+How remembering the position works:
+- When mpv quits, the position is saved to window-position.json in the mpv config folder. When mpv starts, the window opens there.
+- Only the position is saved, not the size.
+- The side of the window that is close to the screen side is what is saved. So a window in the bottom right corner opens in that corner, also when its size is different.
+- When mpv opens or stops a video, mpv changes the window size. The script then moves the window back to its position in the same way.
+- When geometry is set in mpv.conf or on the command line, the saved position is not used.
+
+Inspired by mpv.net: https://github.com/mpvnet-player/mpv.net
+The resize logic is ported from SetSize, GetHorizontalLocation and GetVerticalLocation in https://github.com/mpvnet-player/mpv.net/blob/main/src/MpvNet.Windows/WinForms/MainForm.cs
 ]]
 
 local utils = require "mp.utils"
