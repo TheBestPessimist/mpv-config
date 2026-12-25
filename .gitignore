@@ -5,8 +5,11 @@
 /cache/
 /doc/
 /installer/
-deno.exe
-yt-dlp.exe
-mpv-register.bat
-mpv-unregister.bat
-mpv.exe
+/d3dcompiler_43.dll
+/deno.exe
+/mpv-register.bat
+/mpv-unregister.bat
+/mpv.com
+/mpv.exe
+/updater.bat
+/yt-dlp.exe
