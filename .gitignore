@@ -5,3 +5,8 @@
 /cache/
 /doc/
 /installer/
+deno.exe
+yt-dlp.exe
+mpv-register.bat
+mpv-unregister.bat
+mpv.exe
