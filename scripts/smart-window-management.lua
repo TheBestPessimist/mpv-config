@@ -1,5 +1,5 @@
 --[[
-Resize the window with the keyboard without losing parts of it outside the screen, and remember the window position when mpv restarts.
+Resize the window with the keyboard without losing parts of it outside the screen, and remember the window position and width when mpv restarts.
 Windows only, needs an mpv build with LuaJIT.
 
 Usage in input.conf (a factor above 1 enlarges the window, a factor below 1 shrinks it):
@@ -15,12 +15,13 @@ How resizing works:
   Example: when half of the window is outside the right side of the screen, the right side of the window moves to the right side of the screen.
 - The window never gets larger than the screen without the taskbar. The video area never gets smaller than about 10% of that height.
 
-How remembering the position works:
-- When mpv quits, the position is saved to POSITION_FILE. When mpv starts, the window opens there.
-- Only the position is saved, not the size.
+How remembering the position and width works:
+- When mpv quits, the position and size are saved to POSITION_FILE. When mpv starts, the window opens there with the saved width.
+- The saved width changes only when the user resizes the window.
+- The height follows from the aspect ratio of the video, so there are no black bars. When the window would be higher than the screen, it gets smaller.
 - The side of the window that is close to the screen side is what is saved. So a window in the bottom right corner opens in that corner, also when its size is different.
 - When mpv opens or stops a video, mpv changes the window size. The script then moves the window back to its position in the same way.
-- When geometry is set in mpv.conf or on the command line, the saved position is not used.
+- When geometry is set in mpv.conf or on the command line, the saved position and width are not used. When only autofit is set, the saved width is not used.
 
 Inspired by mpv.net: https://github.com/mpvnet-player/mpv.net
 The resize logic is ported from SetSize, GetHorizontalLocation and GetVerticalLocation in https://github.com/mpvnet-player/mpv.net/blob/main/src/MpvNet.Windows/WinForms/MainForm.cs
@@ -66,6 +67,13 @@ Fields:
 - width, height: the visible window size
 ]]
 local lastPosition = nil
+
+--[[
+The width read from POSITION_FILE, and the width that the window really had after mpv opened it.
+They differ when mpv rounds the width, or makes a portrait video smaller to fit on the screen.
+]]
+local savedWidth = nil
+local openedWidth = nil
 
 -- mpv resizes the window when it opens or closes a file. During that time, the window position is not the one the user chose.
 local isPositionTrackingPaused = false
@@ -231,6 +239,8 @@ end
 local function savePosition()
     trackPosition()
     if not lastPosition then return end
+    -- The user did not resize the window, so we keep the saved width. Otherwise one portrait video would make the window smaller for all videos after it.
+    if savedWidth and lastPosition.width == openedWidth then lastPosition.width = savedWidth end
     local file, errorMessage = io.open(POSITION_FILE, "w")
     if not file then
         mp.msg.error("Cannot save the window position: " .. errorMessage)
@@ -248,6 +258,13 @@ local function setInitialGeometry()
     mp.set_property("geometry", x .. y)
 end
 
+-- We use autofit and not the W of geometry, because autofit-larger can then limit the height for portrait videos.
+local function setInitialWidth()
+    if mp.get_property("autofit", "") ~= "" then return end
+    mp.set_property("autofit", tostring(round(lastPosition.width)))
+    if mp.get_property("autofit-larger", "") == "" then mp.set_property("autofit-larger", "100%x100%") end
+end
+
 local waitForWindowTimer = nil
 
 -- window-id is available before mpv shows the window, and mpv sets the window position when it shows the window.
@@ -258,6 +275,8 @@ local function restorePositionWhenWindowIsVisible(_, windowId)
         if user32.IsWindowVisible(ffi.cast("void*", windowId)) == 0 then return end
         waitForWindowTimer:kill()
         moveWindowToLastPosition()
+        local window = getNormalWindowOrNil()
+        if window then openedWidth = window.visibleRect.right - window.visibleRect.left end
     end)
 end
 
@@ -266,7 +285,11 @@ mp.register_script_message("scale-window", scaleWindow)
 -- A geometry from mpv.conf or the command line has priority over the saved position.
 if mp.get_property("geometry", "") == "" then
     lastPosition = readPositionOrNil()
-    if lastPosition then setInitialGeometry() end
+    if lastPosition then
+        savedWidth = lastPosition.width
+        setInitialGeometry()
+        setInitialWidth()
+    end
 end
 
 mp.observe_property("window-id", "number", restorePositionWhenWindowIsVisible)
