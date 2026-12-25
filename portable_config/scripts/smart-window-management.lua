@@ -16,7 +16,7 @@ How resizing works:
 - The window never gets larger than the screen without the taskbar. The video area never gets smaller than about 10% of that height.
 
 How remembering the position works:
-- When mpv quits, the position is saved to window-position.json in the mpv config folder. When mpv starts, the window opens there.
+- When mpv quits, the position is saved to POSITION_FILE. When mpv starts, the window opens there.
 - Only the position is saved, not the size.
 - The side of the window that is close to the screen side is what is saved. So a window in the bottom right corner opens in that corner, also when its size is different.
 - When mpv opens or stops a video, mpv changes the window size. The script then moves the window back to its position in the same way.
@@ -57,7 +57,7 @@ local ANCHOR_START = -1 -- left or top
 local ANCHOR_CENTER = 0
 local ANCHOR_END = 1 -- right or bottom
 
-local POSITION_FILE = mp.command_native({ "expand-path", "~~state/window-position.json" })
+local POSITION_FILE = mp.command_native({ "expand-path", "~~cache/smart-window-management.json" })
 
 --[[
 Fields:
